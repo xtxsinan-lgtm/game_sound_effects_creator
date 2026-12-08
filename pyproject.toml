@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "game-sound-effects-creator"
+version = "0.1.0"
+description = "Theme-agnostic AI Agent Skill and self-auditing Python/HTML5 toolchain for game sound effects (AI native-audio Foley, CC0 mastering, BS.1770 LUFS QA, seamless loops, HTTP 206 A/B audition)."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+]
+
+[project.optional-dependencies]
+vision = [
+    "opencv-python-headless>=4.8",
+]
+gemini = [
+    "google-genai>=1.0",
+]
+
+[project.scripts]
+gsfx = "game_sound_effects_creator.cli:main"
