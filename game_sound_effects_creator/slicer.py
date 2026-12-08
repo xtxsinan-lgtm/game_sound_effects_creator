@@ -66,7 +66,20 @@ def process_one_task(
         target_s = float(task.get("loop_s", 36.0))
         trim_h = float(task.get("trim_head_s", 0.45))
         trim_t = float(task.get("trim_tail_s", 0.45))
-        loop_sig, ls, le = tile_seamless_loop(sig, target_s=target_s, trim_head_s=trim_h, trim_tail_s=trim_t, sr=sr)
+        # Auto-optimize loop wrap offset if a wind gust lands right on the 50 ms seam window
+        best_loop = None
+        for dh in (0.0, 0.45, 0.90, 1.40, 2.00):
+            cand_h = trim_h + dh
+            if cand_h >= max(0.5, dur_raw - trim_t - 2.0):
+                break
+            lsig, l_s, l_e = tile_seamless_loop(sig, target_s=target_s, trim_head_s=cand_h, trim_tail_s=trim_t, sr=sr)
+            sd_pre = loop_seam_delta_db(lsig, l_s, l_e, sr=sr)
+            if best_loop is None or sd_pre < best_loop[0]:
+                best_loop = (sd_pre, cand_h, lsig, l_s, l_e)
+            if sd_pre <= 1.5:
+                break
+        assert best_loop is not None
+        _sd_pre, trim_h, loop_sig, ls, le = best_loop
         rumble_mix = float(task.get("ground_glue", 0.0))
         if rumble_mix > 0.0:
             rn = ensure_stereo(bp(brown_noise(abs(hash(key)) % 2**31, len(loop_sig)), 60.0, 260.0, sr=sr))
