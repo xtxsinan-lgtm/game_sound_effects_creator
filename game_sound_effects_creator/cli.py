@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .analyzer import build_contact_sheet, inspect_clip
 from .audition import write_audition_html
+from .bank_audit import audit_sfx_bank
 from .omni_runner import parse_endpoints, run_batch_api, run_batch_chrome
 from .prompt_lint import lint_manifest, load_manifest_tasks
 from .provenance import install_selected_keys
@@ -187,6 +188,20 @@ def cmd_install_assets(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_audit_bank(args: argparse.Namespace) -> int:
+    res = audit_sfx_bank(
+        Path(args.manifest),
+        base_dir=Path(args.base_dir) if args.base_dir else None,
+        max_disk_mb=args.max_disk_mb,
+        max_ram_mb=args.max_ram_mb,
+        ceiling_dbtp=args.ceiling_dbtp,
+    )
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False))
+    return 0 if res["ok"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gsfx", description="Self-auditing game sound effects production CLI")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -278,6 +293,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--variant-map", default="", help='Optional JSON e.g. {"drum":[2,3]}')
     sp.add_argument("--backup", default="")
     sp.set_defaults(fn=cmd_install_assets)
+
+    sp = sub.add_parser("audit-bank", help="Audit SFX bank for 4x true-peak dBTP, DC offset, clone variants, memory budget & Steam disclosure")
+    sp.add_argument("manifest")
+    sp.add_argument("--base-dir", default="")
+    sp.add_argument("--max-disk-mb", type=float, default=None)
+    sp.add_argument("--max-ram-mb", type=float, default=None)
+    sp.add_argument("--ceiling-dbtp", type=float, default=-0.95)
+    sp.add_argument("--json-out", default="")
+    sp.set_defaults(fn=cmd_audit_bank)
 
     return p
 

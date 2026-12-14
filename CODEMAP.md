@@ -5,7 +5,8 @@
 - `game_sound_effects_creator/`
   - `__init__.py` — Version, `DEFAULT_SR = 44100`, `SHIPPED_REAL_SOURCES = ("cc0", "ai_sfx", "licensed")`.
   - `audio_io.py` — Native `/usr/bin/afconvert` + `ffmpeg` fallback decode/encode, pure-Python RIFF WAV reader supporting `WAVE_FORMAT_EXTENSIBLE` (`65534`), ISO MP4 `ftyp` check, non-silent audio check.
-  - `dsp.py` — BS.1770-4 K-weighted momentary/integrated LUFS, `onset_ms`, `band_share_db`, continuous `balance_lows`, `snap_onset`, `tighten`, `pitch`, `crossfade_concat`, `tile_seamless_loop`, `loop_seam_delta_db`, `brown_noise`.
+  - `dsp.py` — BS.1770-4 K-weighted momentary/integrated LUFS, 4× oversampled `true_peak_dbtp`, `dc_offset_abs`, `onset_ms`, `band_share_db`, continuous `balance_lows`, `snap_onset`, `tighten`, `pitch`, `crossfade_concat`, `tile_seamless_loop`, `loop_seam_delta_db`, `brown_noise`.
+  - `bank_audit.py` — Bank-level anti-fatigue variant clone detector, 4× true-peak/DC-offset gate, disk/decoded-RAM budget check, and Steam 2026 AI disclosure summary (`gsfx.py audit-bank`).
   - `prompt_lint.py` — Pre-generation manifest linter (rejects music models for SFX, verifies anti-music/anti-voice/unmanned framing, hit spacing, timestamp `<= duration`).
   - `analyzer.py` — Autonomous raw clip defect detector (`SILENT`, `NEAR_CLIP`, `DURATION_SHORT`, `MISSING_HITS`, `LOW_MID_BODY`, `NON_STEADY_LOOP`, `POSSIBLE_MUSIC_OR_VOICE_BLEED`), ASCII waveform, optional `cv2` contact sheet.
   - `slicer.py` — Manifest-driven auto/explicit multi-hit slicer, 36 s loop tiler, variant loudness matcher, `.m4a` + `manifest.json` writer.

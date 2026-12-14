@@ -149,6 +149,26 @@ def band_share_db(sig: np.ndarray, lo_hz: float, hi_hz: float, sr: int = DEFAULT
     return float(10.0 * math.log10(max(bp_pow, 1e-16) / total))
 
 
+def true_peak_dbtp(sig: np.ndarray, oversample: int = 4) -> float:
+    """4x polyphase oversampled True Peak in dBTP (catches inter-sample clipping)."""
+    x = np.asarray(sig, dtype=np.float64)
+    if x.size == 0:
+        return -120.0
+    up = resample_poly(x, oversample, 1, axis=0)
+    pk = float(np.max(np.abs(up)))
+    return -120.0 if pk <= 1e-12 else float(20.0 * math.log10(pk))
+
+
+def dc_offset_abs(sig: np.ndarray) -> float:
+    """Maximum absolute per-channel DC offset (values > 0.015 cause click pops on trigger/stop)."""
+    x = np.asarray(sig, dtype=np.float64)
+    if x.size == 0:
+        return 0.0
+    if x.ndim == 1:
+        return abs(float(np.mean(x)))
+    return float(np.max(np.abs(np.mean(x, axis=0))))
+
+
 def fade(sig: np.ndarray, *, in_s: float = 0.002, out_s: float = 0.08, sr: int = DEFAULT_SR) -> np.ndarray:
     x = np.asarray(sig, dtype=np.float32).copy()
     n = len(x)

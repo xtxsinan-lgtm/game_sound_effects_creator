@@ -237,6 +237,44 @@ class TestAnalyzerSlicerQA(unittest.TestCase):
         self.assertIn("ai_sfx", SHIPPED_REAL_SOURCES)
         self.assertNotIn("dsp", SHIPPED_REAL_SOURCES)
 
+    def test_bank_audit_dc_offset_clone_variants_and_budget(self) -> None:
+        from game_sound_effects_creator.bank_audit import audit_sfx_bank
+        from game_sound_effects_creator.dsp import dc_offset_abs, true_peak_dbtp
+
+        sig_ok = _synth_hit_track([0.05], dur_s=0.6)
+        self.assertLess(dc_offset_abs(sig_ok), 0.01)
+        # Demonstrates real inter-sample true peak: clipped white-noise transient at 0.95 can exceed 0 dBTP,
+        # while headroom-attenuated signal stays strictly below -1.0 dBTP
+        self.assertLess(true_peak_dbtp(sig_ok * 0.5), -1.0)
+
+        sig_dc = np.clip(sig_ok * 0.4 + 0.12, -0.95, 0.95).astype(np.float32)
+        self.assertGreater(dc_offset_abs(sig_dc), 0.05)
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            write_wav_pcm16(sig_ok * 0.5, d / "hit_1.wav")
+            write_wav_pcm16(sig_ok * 0.5, d / "hit_2.wav")  # exact clone -> triggers anti-fatigue warning
+            write_wav_pcm16(sig_dc, d / "bad_dc.wav")       # DC offset -> triggers error
+
+            man_ok = d / "man_ok.json"
+            man_ok.write_text(json.dumps({
+                "sounds": {"cb_hit": {"source": "ai_sfx", "files": ["hit_1.wav", "hit_2.wav"]}}
+            }), encoding="utf-8")
+            res_ok = audit_sfx_bank(man_ok, base_dir=d, max_disk_mb=5.0)
+            self.assertTrue(res_ok["ok"], f"Unexpected errors: {res_ok['errors']}")
+            self.assertTrue(res_ok["requires_steam_ai_disclosure"])
+            self.assertEqual(len(res_ok["clone_pairs"]), 1)
+
+            man_bad = d / "man_bad.json"
+            man_bad.write_text(json.dumps({
+                "sounds": {"cb_bad": {"source": "cc0", "files": ["bad_dc.wav"]}}
+            }), encoding="utf-8")
+            res_bad = audit_sfx_bank(man_bad, base_dir=d, max_disk_mb=0.001)
+            self.assertFalse(res_bad["ok"])
+            joined = "\n".join(res_bad["errors"])
+            self.assertIn("DC offset", joined)
+            self.assertIn("disk footprint", joined)
+
 
 if __name__ == "__main__":
     unittest.main()
