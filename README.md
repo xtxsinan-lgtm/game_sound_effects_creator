@@ -17,7 +17,8 @@
 4. **自动切片、36s 无缝循环与 BS.1770 响度母带（`slice`）**：瞬态前 2 ms 对齐、连续低频平衡 `balance_lows`（解决笔记本/平板外放听不清闷鼓与重击）、等功率余弦交叉淡化 + 微变调 36s 无缝循环（带 0.14s AAC 编码缓冲）、按旧库有效 LUFS 同响度对齐（杜绝“大声更好听”偏差）。
 5. **Fail-Closed CI 门禁（`qa`）**：断言 `onset <= 20 ms`、`300Hz–6kHz >= -9 dB`、变奏响度差 `<= 1.5 LU`、角色响度偏差 `<= 1.5 LU`、循环周期 `>= 30 s`、接缝跳变 `<= 2.5 dB`、如实溯源 `SHIPPED_REAL_SOURCES = ("cc0", "ai_sfx", "licensed")` 与无人声键前缀守卫。
 6. **零依赖 HTTP 206 新旧 A/B 试听台（`audition` + `serve`）**：支持清单音量播放、`▶ RR` 轮播、多轨循环音床叠放、镜头缩放/声像空间模拟、**AI 告警 `⚠` 徽章筛选**、`用新 / 用旧` + 备注 + 一键 `复制结果` / `复制 JSON`。
-7. **安全 1:1 原地安装与防覆写溯源（`install-assets` + `provenance.py`）**：零孤儿文件、保护 `"ai_sfx"` 不被 CC0 重混误删、SHA-256 + 精确终版提示词台账写入。
+7. **安全 1:1 原地安装、防覆写台账与隐私守卫（`install-assets` + `audit-ledger`）**：零孤儿文件、保护 `"ai_sfx"` 不被 CC0 重混误删、SHA-256 / SHA-256-16 精确终版提示词台账校验（支持 `cues` 与 `assets` 双格式），并拦截客户端 `manifest.json`/`CREDITS.md` 泄露内部域名。
+8. **五层防听腻场所音频架构与校验（`audit-venue` + `audit-bank`）**：支持 Google Flow `360p 10s x1` 剧场拟音与 `30.6 s` 立体声环境床工作流、D 类情境同义槽 + E 类偶发环境点缀校验、纯 SHA-256 零 RNG 场景变体抽签、Python↔JS 逐比特一致的季节雨天同步，以及全库 4× True-Peak / DC 偏移 / 近克隆变体 / Steam 2026 AI 披露审计。
 
 ---
 
@@ -76,10 +77,11 @@ python3 gsfx.py install-assets --src out/new_sfx --dst /path/to/game/assets/audi
 ## 文档与测试
 
 - Agent Skill 主文档：[skills/game-sound-effects-creator/SKILL.md](skills/game-sound-effects-creator/SKILL.md)
-- 完整复盘、模型/工具矩阵与 10 大踩坑录：[docs/LESSONS_AND_PLAYBOOK.md](docs/LESSONS_AND_PLAYBOOK.md)
+- 五层防听腻场所音频架构与 Google Flow 工作流：[docs/VENUE_AUDIO_ARCHITECTURE.md](docs/VENUE_AUDIO_ARCHITECTURE.md)
+- 完整复盘、模型/工具矩阵与踩坑录：[docs/LESSONS_AND_PLAYBOOK.md](docs/LESSONS_AND_PLAYBOOK.md)
 - 36 键实战清单模板：[examples/xiyu_wave2_manifest.json](examples/xiyu_wave2_manifest.json)
 - 模块地图：[CODEMAP.md](CODEMAP.md)
 
 ```sh
-python3 -m unittest discover -s tests -v
+python3 -m pytest -v
 ```

@@ -24,7 +24,12 @@ SILENT_FRAME_RE = re.compile(
     re.I,
 )
 TIMESTAMP_RE = re.compile(r"\b(\d+(?:\.\d+)?)\s*s\b")
-VALID_CLASSES = {"impact", "heavy", "release", "texture", "light", "voice", "hero", "ui_click", "loop"}
+VALID_CLASSES = {
+    "impact", "heavy", "release", "texture", "light", "voice", "hero",
+    "ui_click", "loop", "ambience", "accent",
+}
+FLOW_PROVIDERS = {"flow", "google_flow", "google-flow"}
+FLOW_MAX_DURATION_S = 10.0
 
 
 @dataclass
@@ -49,7 +54,8 @@ def lint_task(task: dict[str, Any], *, no_voice_default: bool = True, max_model_
     tid = str(task.get("id") or "<missing-id>")
     prompt = str(task.get("prompt") or "").strip()
     model = str(task.get("model") or "gemini-omni-1.2-flash")
-    is_loop = bool(task.get("loop", False))
+    provider = str(task.get("provider") or task.get("backend") or "").strip().lower()
+    is_loop = bool(task.get("loop", str(task.get("qa_class") or "") in ("loop", "ambience")))
     dur = float(task.get("duration", 10.0))
     hits = int(task.get("hits", 0 if is_loop else 1))
     qa_class = str(task.get("qa_class") or ("loop" if is_loop else "texture"))
@@ -69,8 +75,13 @@ def lint_task(task: dict[str, Any], *, no_voice_default: bool = True, max_model_
             f"Model '{model}' is a song composer — use a native-audio video/Foley model (e.g. gemini-omni-1.2-flash) for SFX.",
         ))
 
-    # 2. Duration bounds
-    if dur < 3.0 or dur > max_model_dur_s:
+    # 2. Duration bounds (Google Flow Omni 1.2 Flash clips cap at 10 s)
+    if provider in FLOW_PROVIDERS and dur > FLOW_MAX_DURATION_S:
+        findings.append(LintFinding(
+            tid, "ERROR", "FLOW_DURATION_EXCEEDS_10S",
+            f"provider='{provider}' caps raw clips at {FLOW_MAX_DURATION_S:.0f}s, got duration={dur}s (tile 10s beds to >=30s offline).",
+        ))
+    elif dur < 3.0 or dur > max_model_dur_s:
         findings.append(LintFinding(
             tid, "ERROR", "BAD_DURATION",
             f"duration={dur}s outside supported [3, {max_model_dur_s}]s.",

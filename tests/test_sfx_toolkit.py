@@ -275,6 +275,206 @@ class TestAnalyzerSlicerQA(unittest.TestCase):
             self.assertIn("DC offset", joined)
             self.assertIn("disk footprint", joined)
 
+            # Cue-grouped manifest (`cues` + dict `variants` with `src` & `source_kind`)
+            man_cues = d / "man_cues.json"
+            man_cues.write_text(json.dumps({
+                "cues": {
+                    "door_knock": {
+                        "source_kind": "ai_sfx",
+                        "variants": [{"src": "hit_1.wav"}, {"src": "hit_2.wav"}],
+                    }
+                }
+            }), encoding="utf-8")
+            res_cues = audit_sfx_bank(man_cues, base_dir=d, max_disk_mb=5.0)
+            self.assertTrue(res_cues["ok"], f"Unexpected errors: {res_cues['errors']}")
+            self.assertEqual(res_cues["keys"], 1)
+            self.assertEqual(res_cues["files"], 2)
+            self.assertTrue(res_cues["requires_steam_ai_disclosure"])
+
+
+class TestFlowLintLedgerAndVenueAudio(unittest.TestCase):
+    def test_flow_provider_duration_cap_and_ambience_accent_classes(self) -> None:
+        flow_too_long = {
+            "id": "amb_cabin",
+            "provider": "flow",
+            "model": "gemini-omni-1.2-flash",
+            "duration": 15,
+            "qa_class": "ambience",
+            "prompt": "Empty interior static shot, no people visible. Continuous steady acoustic field recording from 0s to 15s for seamless looping. ZERO background music, ZERO human voices.",
+        }
+        codes = {f.code for f in lint_task(flow_too_long)}
+        self.assertIn("FLOW_DURATION_EXCEEDS_10S", codes)
+        self.assertNotIn("BAD_QA_CLASS", codes)
+
+        flow_ok = {
+            "id": "clock_chime_distant",
+            "provider": "flow",
+            "model": "gemini-omni-1.2-flash",
+            "duration": 10,
+            "hits": 2,
+            "qa_class": "accent",
+            "prompt": "Empty quiet wood study, no people visible. Raw dry close-miked real-world Foley distant chime at 1.5s and 6.2s. ZERO background music, ZERO human voices.",
+        }
+        errs = [f for f in lint_task(flow_ok) if f.level == "ERROR"]
+        self.assertEqual(errs, [], f"Unexpected Flow accent errors: {errs}")
+
+    def test_validate_ai_sfx_ledger_cues_schema_and_privacy_guard(self) -> None:
+        from game_sound_effects_creator.provenance import sha256_file, validate_ai_sfx_ledger
+
+        sig = _synth_hit_track([0.05], dur_s=0.6)
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            wav_p = d / "desk" / "knock_01.wav"
+            write_wav_pcm16(sig * 0.5, wav_p)
+            digest16 = sha256_file(wav_p)[:16]
+
+            manifest_p = d / "manifest.json"
+            manifest_p.write_text(json.dumps({
+                "sources": {
+                    "ai_flow_knock": {"source_kind": "ai_sfx", "model": "gemini-omni-1.2-flash", "url": "https://flow.google.com/"},
+                },
+                "cues": {
+                    "door_knock": {
+                        "source_kind": "ai_sfx",
+                        "variants": [{"src": "desk/knock_01.wav", "source": "ai_flow_knock"}],
+                    }
+                },
+            }), encoding="utf-8")
+            credits_p = d / "CREDITS.md"
+            credits_p.write_text("# Credits\n- `door_knock`: Google Flow Omni 1.2 Flash\n", encoding="utf-8")
+
+            ledger_p = d / "ai_sfx_ledger.json"
+            ledger_p.write_text(json.dumps({
+                "schema": 1,
+                "cues": {
+                    "door_knock": {
+                        "provider": "Google Flow",
+                        "host": "flow.google.com",
+                        "model": "gemini-omni-1.2-flash",
+                        "prompt": "Empty quiet wooden office door, no people visible, raw dry close-miked Foley knock. ZERO background music, ZERO human voices.",
+                        "commercial_release_status": "requires_public_paid_api_or_licensed_replacement",
+                        "variants": [{"src": "desk/knock_01.wav", "sha256_16": digest16}],
+                    }
+                },
+            }), encoding="utf-8")
+
+            ok_res = validate_ai_sfx_ledger(ledger_p, manifest_path=manifest_p, base_dir=d, credits_path=credits_p)
+            self.assertTrue(ok_res["ok"], f"Expected valid ledger, got errors: {ok_res['errors']}")
+            self.assertEqual(ok_res["schema"], "cues")
+            self.assertEqual(ok_res["checked_files"], 1)
+            self.assertEqual(ok_res["rerender_needed"], ["door_knock"])
+
+            # Detect SHA-256 mismatch + internal .corp. hostname leak in client CREDITS.md
+            credits_p.write_text("Captured at preview.corp.example.com\n", encoding="utf-8")
+            bad_ledger = json.loads(ledger_p.read_text(encoding="utf-8"))
+            bad_ledger["cues"]["door_knock"]["variants"][0]["sha256_16"] = "0000000000000000"
+            ledger_p.write_text(json.dumps(bad_ledger), encoding="utf-8")
+
+            bad_res = validate_ai_sfx_ledger(ledger_p, manifest_path=manifest_p, base_dir=d, credits_path=credits_p)
+            self.assertFalse(bad_res["ok"])
+            joined = "\n".join(bad_res["errors"])
+            self.assertIn("sha256_16 mismatch", joined)
+            self.assertIn("internal hostname marker", joined)
+
+    def test_venue_audio_deterministic_helpers_and_validator(self) -> None:
+        from game_sound_effects_creator.cli import main as cli_main
+        from game_sound_effects_creator.venue_audio import (
+            deterministic_hash_pick,
+            is_deterministic_rainy_week,
+            validate_venue_audio_config,
+        )
+
+        # Deterministic SHA-256 pick is stable across calls and changes with seed
+        pool = ["v1", "v2", "v3", "v4", "v5"]
+        p1 = deterministic_hash_pick("42|10|sess1|office|opening|any", pool)
+        p2 = deterministic_hash_pick("42|10|sess1|office|opening|any", pool)
+        self.assertEqual(p1, p2)
+        self.assertIn(p1, pool)
+
+        # Bit-exact Python <-> JS 32-bit Knuth seasonal rain hash parity
+        self.assertFalse(is_deterministic_rainy_week(7, 0))   # summer month -> never rainy
+        # Verify formula matches JS `((Math.imul(week + 17, 2654435761) >>> 0) % 5) < 2` for weeks 0..20
+        rainy_weeks = [w for w in range(20) if is_deterministic_rainy_week(12, w * 7)]
+        self.assertTrue(len(rainy_weeks) > 0 and len(rainy_weeks) < 20)
+        # Week 0: ((17 * 2654435761) & 0xFFFFFFFF) % 5 == 45125407937 & 0xFFFFFFFF == 2175734977; 2175734977 % 5 == 2 -> False
+        self.assertFalse(is_deterministic_rainy_week(12, 0))
+        # Week 1: ((18 * 2654435761) & 0xFFFFFFFF) % 5 == 535203442 % 5 == 2 -> False; Week 2: 3189639203 % 5 == 3 -> False; Week 3: 1549107668 % 5 == 3; Week 4: 4203543429 % 5 == 4; Week 5: 2563011894 % 5 == 4; Week 6: 922480359 % 5 == 4; Week 7: 3576916120 % 5 == 0 -> True
+        self.assertTrue(is_deterministic_rainy_week(12, 7 * 7))
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            manifest_p = d / "manifest.json"
+            manifest_p.write_text(json.dumps({
+                "cues": {
+                    "amb_office": {}, "amb_rain": {}, "amb_lawn": {},
+                    "door_close": {}, "door_open": {},
+                    "teacup_set": {}, "water_glass": {},
+                    "clock_chime": {}, "rain_gust": {},
+                }
+            }), encoding="utf-8")
+            venues_p = d / "venues.json"
+            venues_data = {
+                "default_venue": "study",
+                "venues": {
+                    "study": {
+                        "outdoor": False,
+                        "ambience": {
+                            "base": [{"cue": "amb_office", "level": 0.6, "lowpass_hz": 6500}],
+                            "overlays": {"winter_rain": [{"cue": "amb_rain", "level": 0.3, "lowpass_hz": 2500}]},
+                        },
+                        "accents": {
+                            "interval_s": [24, 48],
+                            "pool": [
+                                {"cue": "clock_chime", "weight": 1.0, "cooldown_s": 45},
+                                {"cue": "rain_gust", "weight": 0.8, "cooldown_s": 30, "only_rain": True},
+                            ],
+                        },
+                        "bridges": {"enter": {"default": "door_close"}, "exit": {"default": "door_open"}},
+                    },
+                    "courtyard": {
+                        "outdoor": True,
+                        "ambience": {"base": [{"cue": "amb_lawn", "level": 0.4}]},
+                        "accents": {"interval_s": [25, 50], "pool": []},
+                        "bridges": {"enter": {"default": None}, "exit": {"default": None}},
+                    },
+                },
+                "audience_role_venues": {"envoy": "study"},
+                "entity_overrides": {"guild": {"venue_id": "study", "cue_bias": ["teacup_set"]}},
+                "synonym_slots": {"hospitality": {"cues": ["teacup_set", "water_glass"], "fallback": None}},
+                "archetype_weights": {"scholar": {"opening": ["teacup_set"]}},
+            }
+            venues_p.write_text(json.dumps(venues_data), encoding="utf-8")
+            story_p = d / "story_audio.json"
+            story_p.write_text(json.dumps({
+                "events": {
+                    "EV_01": {
+                        "venue_id": "study",
+                        "sfx_cues": [{"cue": "teacup_set", "at_ms": 200}],
+                        "nodes": {"n2": {"venue_id": "courtyard"}},
+                    }
+                }
+            }), encoding="utf-8")
+
+            res = validate_venue_audio_config(venues_p, manifest_path=manifest_p, story_audio_path=story_p, require_native_cues=True)
+            self.assertTrue(res["ok"], f"Unexpected venue errors: {res['errors']}")
+            self.assertEqual(res["venues"], 2)
+            self.assertEqual(res["synonym_slots"], 1)
+            self.assertEqual(res["story_events_checked"], 1)
+
+            # CLI smoke test for audit-venue
+            rc = cli_main(["audit-venue", str(venues_p), "--manifest", str(manifest_p), "--story-audio", str(story_p), "--require-native"])
+            self.assertEqual(rc, 0)
+
+            # Failure mode: unknown venue in story_audio + bad accent interval + missing native cue
+            venues_data["venues"]["study"]["accents"]["interval_s"] = [40, 20]
+            venues_data["venues"]["study"]["ambience"]["base"][0]["cue"] = "amb_missing"
+            venues_p.write_text(json.dumps(venues_data), encoding="utf-8")
+            bad_res = validate_venue_audio_config(venues_p, manifest_path=manifest_p, require_native_cues=True)
+            self.assertFalse(bad_res["ok"])
+            joined = "\n".join(bad_res["errors"])
+            self.assertIn("interval_s", joined)
+            self.assertIn("amb_missing", joined)
+
 
 if __name__ == "__main__":
     unittest.main()

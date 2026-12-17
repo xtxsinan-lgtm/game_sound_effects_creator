@@ -6,8 +6,8 @@
   - `__init__.py` — Version, `DEFAULT_SR = 44100`, `SHIPPED_REAL_SOURCES = ("cc0", "ai_sfx", "licensed")`.
   - `audio_io.py` — Native `/usr/bin/afconvert` + `ffmpeg` fallback decode/encode, pure-Python RIFF WAV reader supporting `WAVE_FORMAT_EXTENSIBLE` (`65534`), ISO MP4 `ftyp` check, non-silent audio check.
   - `dsp.py` — BS.1770-4 K-weighted momentary/integrated LUFS, 4× oversampled `true_peak_dbtp`, `dc_offset_abs`, `onset_ms`, `band_share_db`, continuous `balance_lows`, `snap_onset`, `tighten`, `pitch`, `crossfade_concat`, `tile_seamless_loop`, `loop_seam_delta_db`, `brown_noise`.
-  - `bank_audit.py` — Bank-level anti-fatigue variant clone detector, 4× true-peak/DC-offset gate, disk/decoded-RAM budget check, and Steam 2026 AI disclosure summary (`gsfx.py audit-bank`).
-  - `prompt_lint.py` — Pre-generation manifest linter (rejects music models for SFX, verifies anti-music/anti-voice/unmanned framing, hit spacing, timestamp `<= duration`).
+  - `bank_audit.py` — Bank-level anti-fatigue variant clone detector, 4× true-peak/DC-offset gate, disk/decoded-RAM budget check, and Steam 2026 AI disclosure summary (`gsfx.py audit-bank`; supports both `sounds`/`files` and `cues`/`variants` manifests).
+  - `prompt_lint.py` — Pre-generation manifest linter (rejects music models for SFX, verifies anti-music/anti-voice/unmanned framing, hit spacing, timestamp `<= duration`, Google Flow `10 s` cap, and `ambience`/`accent` classes).
   - `analyzer.py` — Autonomous raw clip defect detector (`SILENT`, `NEAR_CLIP`, `DURATION_SHORT`, `MISSING_HITS`, `LOW_MID_BODY`, `NON_STEADY_LOOP`, `POSSIBLE_MUSIC_OR_VOICE_BLEED`), ASCII waveform, optional `cv2` contact sheet.
   - `slicer.py` — Manifest-driven auto/explicit multi-hit slicer, 36 s loop tiler, variant loudness matcher, `.m4a` + `manifest.json` writer.
   - `qa.py` — Fail-closed CI QA gate & Markdown Old→New diff table builder.
@@ -15,9 +15,11 @@
   - `omni_runner.py` — Resumable 2-tab Chrome & public paid Gemini API (`google-genai`) native-audio video collector with quota failover & silent-MP4 retry.
   - `audition.py` — Standalone zero-dependency HTML5 Old-vs-New A/B audition bench with `⚠` AI defect badges, RR, multi-loop mixer, spatial sim, `复制结果` export.
   - `server.py` — Zero-dependency `no-cache` HTTP static server with `206 Partial Content` Byte-Range support.
-  - `provenance.py` — 1:1 in-place installer, `ai_sfx` overwrite guard, SHA-256 verbatim prompt JSON ledger writer.
-  - `cli.py` — Unified `argparse` CLI (9 subcommands).
-- `skills/game-sound-effects-creator/SKILL.md` — Installable Agent Skill SOP.
-- `docs/LESSONS_AND_PLAYBOOK.md` — Full retrospective, agent/model/library table, 10 pitfalls & local tools inventory.
+  - `provenance.py` — 1:1 in-place installer, `ai_sfx` overwrite guard, SHA-256 verbatim prompt JSON ledger writer, and cue/asset ledger + privacy validator (`gsfx.py audit-ledger`).
+  - `venue_audio.py` — 5-layer anti-fatigue venue audio validator (`gsfx.py audit-venue`), zero-RNG SHA-256 `deterministic_hash_pick`, and bit-exact Python↔JS `is_deterministic_rainy_week`.
+  - `cli.py` — Unified `argparse` CLI (12 subcommands).
+- `skills/game-sound-effects-creator/SKILL.md` — Installable Agent Skill SOP (with upstream pipeline header, Flow workflow & 5-layer venue architecture).
+- `docs/LESSONS_AND_PLAYBOOK.md` — Full retrospective, agent/model/library table, 10 pitfalls, Flow/venue lessons & local tools inventory.
+- `docs/VENUE_AUDIO_ARCHITECTURE.md` — Theme-agnostic 5-layer anti-fatigue venue audio architecture & Google Flow Foley/30s stereo ambience workflow spec.
 - `examples/xiyu_wave2_manifest.json` — Real-world 36-key historical strategy SFX manifest template.
-- `tests/test_sfx_toolkit.py` — Offline `unittest` verification suite.
+- `tests/test_sfx_toolkit.py` — Offline `unittest` / `pytest` verification suite.

@@ -41,7 +41,12 @@ def audit_sfx_bank(
 ) -> dict[str, Any]:
     """Audit a full SFX bank manifest for true-peak clipping, DC bias, clone variants, budget & Steam AI disclosure."""
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    sounds = data.get("sounds") if isinstance(data.get("sounds"), dict) else data
+    if isinstance(data.get("sounds"), dict):
+        sounds = data["sounds"]
+    elif isinstance(data.get("cues"), dict):
+        sounds = data["cues"]
+    else:
+        sounds = data
     root = base_dir or manifest_path.parent
 
     errors: list[str] = []
@@ -58,9 +63,10 @@ def audit_sfx_bank(
         if not isinstance(entry, dict):
             continue
         key_count += 1
-        src = str(entry.get("source") or "unknown")
+        src = str(entry.get("source") or entry.get("source_kind") or "unknown")
         source_counts[src] = source_counts.get(src, 0) + 1
-        files = entry.get("files") or entry.get("variants") or []
+        raw_files = entry.get("files") or entry.get("variants") or []
+        files = [str(f["src"]) if isinstance(f, dict) and "src" in f else str(f) for f in raw_files]
         vecs: list[tuple[str, np.ndarray]] = []
         for fn in files:
             fp = (root / str(fn)).resolve()

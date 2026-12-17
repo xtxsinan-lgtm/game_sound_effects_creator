@@ -64,5 +64,26 @@
 ---
 
 ## 4. 商业发售前合规提醒
-- 若开发/内测阶段通过预览环境（如 preprod / dogfood AI Studio）采集了 `ai_sfx`，请在台账中标记 `needs_commercial_rerender: true`。
+- 若开发/内测阶段通过预览环境（如 preprod / dogfood AI Studio 或 Google Flow 预览通道）采集了 `ai_sfx`，请在台账中标记 `needs_commercial_rerender: true`（或 `commercial_release_status: "requires_public_paid_api_or_licensed_replacement"`）。
+- **严禁将内部域名（如 `*.corp.*`）写入客户端下发的 `manifest.json` 或 `CREDITS.md`**：精确 `host` 仅保留在仓库私有的 `ai_sfx_ledger.json` 中，并用 `gsfx.py audit-ledger` 自动门禁校验。
 - 正式对外商业发售前，使用公开付费 API（`GEMINI_API_KEY=... python3 gsfx.py generate manifest.json --backend api`）按同一份 `manifest.json` 复测重制并 A/B 替换；同时可搭配人工下载的 **Sonniss GDC** 或买断商用库（如 **BOOM Library**）降低 AI 重制面。
+
+---
+
+## 5. 叙事剧场与防听腻进阶复盘（Google Flow 拟音 + 五层场所声场架构）
+
+在跨项目大型叙事剧场与可重复对话音效库（128 键 / 23 场所 / `10.59 MiB` Web 总包体，100% 原生直连零回退）中，进一步验证并沉淀出以下主题无关工程经验（完整规范见 [docs/VENUE_AUDIO_ARCHITECTURE.md](VENUE_AUDIO_ARCHITECTURE.md)）：
+
+1. **Google Flow `Omni 1.2 Flash` (`360p 10s x1`) 批量产拟音与 30.6 s 立体声环境床**：
+   - 单条 `10 s` 原片即可切出 3–4 条同响度变奏（同组 RMS 差 `<= 0.36 dB`），连续稳态环境原片经微变调等功率余弦无缝拼接为 `30.6 s`（`loop_start_s: 0.3`, `loop_end_s: 30.3`、`32 kHz` 立体声 `64 kbps` AAC、`~250 KB/条`、接缝跳变 `0.05–0.82 dB`）。
+   - `prompt_lint.py` 新增 `"provider": "flow"` 校验（`FLOW_DURATION_EXCEEDS_10S`）及 `ambience` / `accent` 类别支持。
+2. **短干声 PCM WAV vs 长音床 AAC `.m4a` 分流**：
+   - `< 0.9 s` 的高频清脆短干声（桌拍、印章、敲门、翻页）保持 16-bit PCM WAV，避免 AAC 解码前导延迟导致手感发软；`>= 0.9 s` 叙事拟音与 `>= 30 s` 环境音床统一用带 `0.14–0.30 s` 循环缓冲的 AAC `.m4a` 控制体积。
+3. **两轮熔断器（2-Round Circuit Breaker）**：
+   - 对特定带音高的机构铃声/钟声等精细单发键，若 AI 生成连续 2 轮偏题（如混入警笛或旋律），直接触发熔断并换用已核验的 CC0 / CC BY 真录素材（按需加 `2.6 kHz` 柔和低通），避免空烧配额。
+4. **五层防听腻场所音频架构（`gsfx.py audit-venue` 门禁）**：
+   - **L1 结构化 `venue_id` SSOT**：严禁解析本地化地名字符串，完全按结构化 ID 优先级解析并守卫 1:1 对齐；
+   - **L2 场所多轨环境床 + 动态低通 + 季节叠加 + 剧场静默 BGM 档（`bgm: "silence"`）**；
+   - **L3 室内外感知的入/出场音桥**（`outdoor: true` 自动抑制室内关门声）；
+   - **L4 D 类情境同义槽（`synonym_slots`）+ 语体/实体加权（`×2.2` / `×2.0`）+ 3 场 LRU（`×0.35`）+ 跨幕会话去重**，显式道具同步 `sfx_cues` 优先于泛用槽抽签，单次触发提示音防重放且自动错峰；
+   - **L5 E 类低音量偶发环境点缀（`AccentScheduler`，16–60 s 随机间隔 + 声像/响度微抖动 + 冷却 + 跨同场所幕次不断钟）+ 零 RNG 确定性场景文案/音效同步**（纯 SHA-256 `venue_audio.deterministic_hash_pick` 零 `state_hash` 漂移；Python 与 JS 逐比特一致的 `is_deterministic_rainy_week` 保证雨天描写与 `amb_rain` 音床 100% 同步）。

@@ -16,7 +16,11 @@ description: >-
 
 # Game Sound Effects Creator (`gsfx`)
 
-Reusable production skill distilled from upgrading a 62-key / 161-clip historical strategy SFX bank (`D-278` → `D-285` → `D-346` → `D-359`), achieving **100% blind A/B adoption (22/22 keys)** on `Gemini Omni` physical Foley after retiring song-model cue slicing (`Lyria 3.5`: **0/4 rejected**).
+> **Pipeline Repo**: `game_sound_effects_creator`
+> **Sync-Before-Use**: Before starting a production SFX wave, pull the latest upstream `game_sound_effects_creator` skill and CLI toolkit (sync via `python3 install.py`).
+> **Upstream-Only Iteration**: Never fork or silently patch project-local copies of this skill; land all reusable workflow rules, lints, DSP fixes, and validators upstream in `game_sound_effects_creator` first, then sync downstream.
+
+Reusable production skill distilled from multi-wave combat/strategy SFX banks (`62` keys / `161` clips, **100% blind A/B adoption (22/22 keys)** on `Gemini Omni` physical Foley after retiring song-model cue slicing) and large-scale narrative/theater venue audio banks (`128` cues, `23` venues, 5-layer anti-fatigue scheduling under a `12 MiB` web footprint).
 
 > **Autonomous Self-Audit Contract**: The agent MUST catch and fix every objective defect (`SILENT`, `MISSING_HITS`, `TIMESTAMP_EXCEEDS_DURATION`, `NEAR_CLIP`, `LOW_MID_BODY`, sluggish `onset > 20 ms`, `variant_spread > 1.5 LU`, loop seam clicks `> 2.5 dB`, accidental shouting faces on visual contact sheet, suspected music/voice bleed) **before** handing an audition link to the human reviewer. Reserve human ear time strictly for subjective timbre, authenticity, and emotional fit.
 >
@@ -34,7 +38,8 @@ Reusable production skill distilled from upgrading a 62-key / 161-clip historica
 | **Tactile UI artifacts & turn drums** (wood/bamboo clicks, jade/stone taps, wax/jade seal stamps, faction drums) | **Native-audio video Foley** (macro close-up) or **24-bit royalty-free packs** | Naked Web Audio / DSP synthesis | Real DSP turn drums often fall to `-16 to -24 dB` mid-band (invisible on laptop/tablet speakers). Close-miked Omni hits give crisp skin/material attack (`2–4 ms`). |
 | **Single-shot military / strategic cues** (retreat gong, war horn, alarm clapper, sword draw + drum, camel bell, chime stone) | **Native-audio video Foley** (film 1 isolated mallet strike / horn blast per take) | **Music/song models (`Lyria`, `Suno`, `Udio`)** | Music models are trained to write grooves/harmonies and inject unwanted bass beats or melodies (`0/4` passed blind A/B). Video Foley films dry isolated physical strikes (`sub=-25 dB, mid=0 dB` pure bronze!). |
 | **Ultra-frequent dry micro-hits** (sword clashes, bow/crossbow releases, arrow passbys) | **High-sample-rate CC0 / commercial real recordings** (e.g. *Still North Media* 192 kHz CC0, *Sonniss GDC*, *BOOM Library*) | Re-rolling high-rate hits if already strong | 96–192 kHz close-miked steel/bow recordings have unmatched transient sharpness and **zero commercial AI re-render burden**. |
-| **Long ambient winds & battle beds** (`>= 30 s` seamless loops) | **Commercial / Sonniss GDC 30–60 s real field recordings** (1st choice) or **15 s Omni `1.2-flash` + pitch-varied cosine tiling** (2nd choice) | Short 5–9 s raw loops or reusing 1 storm recording for 3 biomes | `15 s` source audio tiled with subtle pitch offsets (`0.974–1.026`) + `2.5 s` circular crossfade produces `36 s` loops with `< 1 dB` seam jump. |
+| **Long ambient winds, venue rooms & battle beds** (`>= 30 s` seamless loops) | **Commercial / Sonniss GDC 30–60 s real field recordings** (1st choice) or **10–15 s Omni `1.2-flash` (Google Flow `360p 10s x1` or AI Studio `15s`) + pitch-varied cosine tiling** (2nd choice) | Short 5–9 s raw loops or reusing 1 storm recording for 3 biomes | `10–15 s` steady source audio tiled with subtle pitch offsets (`0.974–1.026`) + `2.5 s` circular crossfade produces `30.6–36 s` stereo loops (`32 kHz 64 kbps AAC`, `~250 KB/bed`, seam jump `< 0.85 dB`). |
+| **Intimate theater Foley & occasional room accents** (D-class prop slots & E-class venue accents) | **Google Flow `Omni 1.2 Flash`** (`360p 10s x1`, native audio enabled) or **AI Studio Omni**; **2-round circuit breaker → verified CC0/CC BY + lowpass** | Infinite AI retries on pitched institutional bells/chimes | One `10 s` Flow clip yields `3–4` crisp prop variants (`sibling RMS spread <= 0.36 dB`). If a provider fails 2 consecutive rounds on a delicate tonal cue, trip the circuit breaker and substitute a verified CC0/CC BY recording. |
 | **Full background music (BGM)** | **`Lyria 3.5`** (`game_music_creator`) | Video models | Keep music in the music pipeline and Foley in the Foley pipeline. |
 
 ### External Sound Libraries Quick Reference
@@ -48,10 +53,11 @@ Reusable production skill distilled from upgrading a 62-key / 161-clip historica
 ## 2. Prompt Engineering Rules for Video Native-Audio Foley
 
 1. **Multi-hit batching saves 70–85% daily quota**: Request **3–6 isolated hits** inside one `10–15 s` `360p` video with explicit timestamps (`at 1.0s, 3.5s, 6.0s, and 8.4s`) and explicit quiet pauses between strikes. Minimum spacing: `>= 1.25 s` for short hits (`impact`/`ui_click`/`release`), `>= 1.5 s` for heavy/drum decays.
-2. **Never exceed model max duration**: `gemini-omni-1.1-flash` caps at **`10 s`**, `gemini-omni-1.2-flash` reaches **`15 s`**. Keep multi-hit prompts inside `10 s` if fallback to `1.1-flash` is enabled; use `15 s` on `1.2-flash` for continuous seamless loops (`bed_*`, `amb_*`).
-3. **Unmanned / silent visual framing prevents voice bleed**: If `no_voice=true`, explicitly frame shots as *unmanned mechanical test rig*, *no people visible anywhere*, *showing only a wooden mallet / two fingertips / bare hands*, *saddled horses with no riders*, or *lower legs only (mouths not visible)*. If the model draws shouting faces, it will hallucinate yells into the audio track.
-4. **Always use `360p` resolution**: Audio bitrate/quality does not require `720p/1080p`, while `360p` generates faster and transfers smaller MP4s.
-5. **Mandatory audio tail clause**:
+2. **Never exceed model/provider max duration**: `gemini-omni-1.1-flash` and **Google Flow `Omni 1.2 Flash` (`360p 10s x1`)** cap at **`10 s`**; AI Studio `gemini-omni-1.2-flash` reaches **`15 s`**. Set `"provider": "flow"` on Flow manifests so `gsfx.py lint` enforces `<= 10 s` (`FLOW_DURATION_EXCEEDS_10S`); keep multi-hit prompts inside `10 s` and tile `10–15 s` steady beds to `>= 30.6 s` offline.
+3. **Format split for latency vs web footprint**: Keep crisp short one-shots (`< 0.9 s`, e.g. UI/desk clicks & door knocks) as **16-bit PCM WAV** when zero AAC priming latency matters; encode longer narrative cues and `>= 30 s` stereo ambience beds as **AAC-LC `.m4a`** with `0.14–0.30 s` circular mirror padding (`loop_start_s` / `loop_end_s`).
+4. **Unmanned / silent visual framing prevents voice bleed**: If `no_voice=true`, explicitly frame shots as *unmanned mechanical test rig*, *no people visible anywhere*, *showing only a wooden mallet / two fingertips / bare hands*, *saddled horses with no riders*, or *lower legs only (mouths not visible)*. If the model draws shouting faces, it will hallucinate yells into the audio track.
+5. **Always use `360p` resolution**: Audio bitrate/quality does not require `720p/1080p`, while `360p` generates faster and transfers smaller MP4s.
+6. **Mandatory audio tail clause**:
    > `AUDIO INSTRUCTION: Strictly raw, dry, close-miked unedited real-world physical Foley sound effects ONLY. ... ZERO background music, ZERO orchestral score, ZERO melody, ZERO dialogue, ZERO human voices, ZERO shouts, ZERO grunts, ZERO groans, ZERO screams, ZERO crowd noise.`
 
 ---
@@ -133,14 +139,34 @@ Verify **100% of referenced `.m4a` URLs return HTTP `206`**, capture one **silen
 - Copy approved variants **1:1 into existing filenames** (zero orphan audio files, unchanged release bundle count). When choosing a subset of equally-approved candidates, pick the sharpest `onset_ms` + cleanest `mid_share_db`.
 - **Never tag AI audio as `"cc0"`**: define a single SSOT `SHIPPED_REAL_SOURCES = ("cc0", "ai_sfx", "licensed")`. Tag AI Foley honestly as `"source": "ai_sfx"`.
 - **Protect `"ai_sfx"` against bulk rebuilds**: CC0/DSP batch scripts MUST skip existing `"ai_sfx"` / `"licensed"` keys unless the user passes an explicit `--key <k>` override.
-- **Record exact provenance**: store `sha256`, `source_kind: "ai_audio_sfx"`, `model`, exact verbatim `prompt`, `slice_s` timestamps, post-processing string, and decision ref in the project's media prompt ledger (no machine-local absolute paths or API keys!).
-- **Bank-level anti-fatigue, true-peak & budget gate (`gsfx.py audit-bank`)**: Run `python3 gsfx.py audit-bank manifest.json --max-disk-mb 25 --max-ram-mb 80` before release to verify 4× oversampled True Peak `<= -1.0 dBTP`, zero DC offset clicks (`<= 0.015`), zero near-clone round-robin variants (add `±2–4%` pitch / `±1.5 dB` gain micro-variation & per-key cooldown/voice limits in runtime engines like Wwise/FMOD/Web Audio), and automatic **Steam 2026 two-tier AI disclosure** tagging (`ai_sfx` keys require Steamworks player-facing AI disclosure; pure CC0/licensed banks do not).
-- **Pre-release commercial compliance**: if any clip came from a dogfood/preview host rather than a paid public API, mark `needs_commercial_rerender: true` and schedule a public paid API re-render (`--backend api`) before commercial launch.
+- **Record exact provenance & guard privacy**: store `sha256` / `sha256_16`, `source_kind: "ai_sfx"` (or `"ai_audio_sfx"`), `provider`, `host`, `model`, exact verbatim `prompt`, `slice_window_s` timestamps, post-processing string, and decision ref in the project's private media prompt ledger (`ai_sfx_ledger.json`, supporting cue-grouped `cues` or flat `assets` schemas). **Never expose internal preview hostnames (e.g. `*.corp.*`) in client-shipped `manifest.json` or `CREDITS.md`**. Verify with:
+  ```sh
+  python3 gsfx.py audit-ledger ai_sfx_ledger.json --manifest manifest.json --base-dir assets/audio/sfx --credits CREDITS.md
+  ```
+- **Bank-level anti-fatigue, true-peak & budget gate (`gsfx.py audit-bank`)**: Run `python3 gsfx.py audit-bank manifest.json --max-disk-mb 25 --max-ram-mb 80` before release to verify 4× oversampled True Peak `<= -1.0 dBTP`, zero DC offset clicks (`<= 0.015`), zero near-clone round-robin variants (supports both `sounds`/`files` and `cues`/`variants` manifests), and automatic **Steam 2026 two-tier AI disclosure** tagging (`ai_sfx` keys require Steamworks player-facing AI disclosure; pure CC0/licensed banks do not).
+- **Pre-release commercial compliance**: if any clip came from a dogfood/preview host or Flow preview rather than a paid public API, mark `needs_commercial_rerender: true` (or `commercial_release_status: "requires_public_paid_api_or_licensed_replacement"`) and schedule a public paid API re-render (`--backend api`) before commercial launch.
 - Land edits in an isolated `git worktree`, run the repo's full gate before pushing, sync the primary mirror, stop the temp preview port, close temp Chrome tabs, and remove the worktree.
 
 ---
 
-## 4. Reference Checklist (Before Sending Audition Link to User)
+## 4. Five-Layer Anti-Fatigue Venue Audio Architecture (Theater / Dialogue / Strategy)
+
+For narrative theaters, councils, and repeatable dialogue scenes, structure audio around `venues.json` + `story_audio.json` instead of ad-hoc per-screen sound triggers (full spec: [docs/VENUE_AUDIO_ARCHITECTURE.md](../../docs/VENUE_AUDIO_ARCHITECTURE.md)):
+
+1. **Layer 1 — Structured `venue_id` SSOT**: Resolve `venue_id` strictly from structured IDs (`explicit venue_id` → `event/node` → `chapter/route` → `entity_overrides` → `role_venues` → `default_venue`). Never parse localized display strings.
+2. **Layer 2 — Multi-Layer Ambience + Dynamic Lowpass + Silent BGM**: Pair each venue's `30 s+` stereo base bed with conditional seasonal/situational overlays (`winter_rain`, `summer_night`, `unrest_high`) using smooth per-layer `BiquadFilterNode` lowpass transitions, plus restrained `bgm: "silence"` mode (suspending BGM watchdogs) and per-scene `bgm_gain_mult`.
+3. **Layer 3 — Outdoor-Aware Entry/Exit Bridges**: Route entry/exit cues by scene mode & outcome (`manual`, `passive`, `crisis`, `breakdown`) and automatically suppress indoor door cues when `outdoor: true`.
+4. **Layer 4 — D-Class Situational Foley & Synonym Slots (`StoryCueScheduler`)**: Group room actions into synonym slots (`hospitality`, `seating`, `documents`, `doors_enter`, `doors_exit`, `pacing` — 3–7 cues each). Prioritize explicit prop-synced `sfx_cues` over generic slot rolls; weight picks by `archetype_weights` (`×2.2`), `entity_overrides.cue_bias` (`×2.0`), and a **3-scene LRU** (`×0.35`); deduplicate per dialogue session; fire one-shot event chimes (e.g. `intel_revealed`) at most once per session.
+5. **Layer 5 — E-Class Venue Accents (`AccentScheduler`) & Zero-RNG Staging Parity**: Scatter quiet (`-14..-17 dB`) spatialized accents (`pan ±0.18`, `gain ±1.5 dB`, `cooldown_s >= 28`, `only_rain`/`only_crisis`) every `16–60 s` while preserving continuous timers across same-venue stage steps (`venue_id|isCrisis|isRainy` with `isRainy` derived from active rain ambience). Select prop-synced staging variants via pure SHA-256 (`venue_audio.deterministic_hash_pick`, zero PRNG/state-hash mutation) and share the exact 32-bit Knuth seasonal rain hash (`venue_audio.is_deterministic_rainy_week`) across Python and JS.
+
+Validate the full 5-layer venue graph in CI:
+```sh
+python3 gsfx.py audit-venue venues.json --manifest manifest.json --story-audio story_audio.json --require-native
+```
+
+---
+
+## 5. Reference Checklist (Before Sending Audition Link to User)
 - [ ] All prompts passed `gsfx.py lint --strict` (zero music models for SFX, zero timestamp overflow).
 - [ ] Every temp Chrome tab closed; media stayed muted throughout.
 - [ ] `gsfx.py inspect` run on 100% of raw files; `SILENT` clips re-rolled; `MISSING_HITS` / bleed flags resolved or surfaced as amber `⚠` badges.

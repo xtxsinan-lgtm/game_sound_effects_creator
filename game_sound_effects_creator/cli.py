@@ -11,10 +11,11 @@ from .audition import write_audition_html
 from .bank_audit import audit_sfx_bank
 from .omni_runner import parse_endpoints, run_batch_api, run_batch_chrome
 from .prompt_lint import lint_manifest, load_manifest_tasks
-from .provenance import install_selected_keys
+from .provenance import install_selected_keys, validate_ai_sfx_ledger
 from .qa import format_markdown_table, measure_manifest, validate_bank
 from .server import serve_directory
 from .slicer import batch_slice
+from .venue_audio import validate_venue_audio_config
 
 
 def _filter_tasks(tasks: list[dict], tiers: str, only: str) -> list[dict]:
@@ -202,6 +203,32 @@ def cmd_audit_bank(args: argparse.Namespace) -> int:
     return 0 if res["ok"] else 1
 
 
+def cmd_audit_ledger(args: argparse.Namespace) -> int:
+    res = validate_ai_sfx_ledger(
+        Path(args.ledger),
+        manifest_path=Path(args.manifest) if args.manifest else None,
+        base_dir=Path(args.base_dir) if args.base_dir else None,
+        credits_path=Path(args.credits) if args.credits else None,
+    )
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False))
+    return 0 if res["ok"] else 1
+
+
+def cmd_audit_venue(args: argparse.Namespace) -> int:
+    res = validate_venue_audio_config(
+        Path(args.venues),
+        manifest_path=Path(args.manifest) if args.manifest else None,
+        story_audio_path=Path(args.story_audio) if args.story_audio else None,
+        require_native_cues=args.require_native,
+    )
+    if args.json_out:
+        Path(args.json_out).write_text(json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False))
+    return 0 if res["ok"] else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="gsfx", description="Self-auditing game sound effects production CLI")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -302,6 +329,22 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--ceiling-dbtp", type=float, default=-0.95)
     sp.add_argument("--json-out", default="")
     sp.set_defaults(fn=cmd_audit_bank)
+
+    sp = sub.add_parser("audit-ledger", help="Validate cue- or asset-level AI SFX provenance ledger, SHA-256 parity & privacy hygiene")
+    sp.add_argument("ledger")
+    sp.add_argument("--manifest", default="")
+    sp.add_argument("--base-dir", default="")
+    sp.add_argument("--credits", default="")
+    sp.add_argument("--json-out", default="")
+    sp.set_defaults(fn=cmd_audit_ledger)
+
+    sp = sub.add_parser("audit-venue", help="Validate 5-layer anti-fatigue venues.json (+ optional story_audio.json & manifest.json)")
+    sp.add_argument("venues")
+    sp.add_argument("--manifest", default="")
+    sp.add_argument("--story-audio", default="")
+    sp.add_argument("--require-native", action="store_true")
+    sp.add_argument("--json-out", default="")
+    sp.set_defaults(fn=cmd_audit_venue)
 
     return p
 
